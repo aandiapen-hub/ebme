@@ -133,6 +133,7 @@ class HTMXMultiPickerWidget(forms.SelectMultiple):
         # Values submitted by the browser.
         if not isinstance(value, list):
             value = [value]
+        
 
         if self.widget_mode == 'foreign_key':
             selected_list = self.field.remote_field.model.objects.filter(pk__in=value)
@@ -211,5 +212,4 @@ class HTMXMultiPickerWidget(forms.SelectMultiple):
         if value:
             if not self.multiple and len(value)>0:
                 return value[0]
-
         return value 

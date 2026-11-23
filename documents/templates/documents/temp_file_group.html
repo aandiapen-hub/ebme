@@ -50,9 +50,12 @@
         </div>
 
         <div class="small mt-1 text-truncate">
-          {{ group.get_document_type_id_display|default:"Unknown type" }}
+          <p>Search Type: {{ group.document_type_id|default:"Unknown type" }}</p>
         </div>
 
+        <div class="d-flex justify-content-between align-items-center">
+          <p>Search Text: {{group.search_text}}</p>
+        </div>
       </div>
 
       <!-- context-->
@@ -95,6 +98,10 @@
 
   </div>
 
+  <div class="card-footer  text-body-secondary">
+    Created: {{group.created_at}}
+  </div>
+
 </div>
 {% endpartialdef %}
 
@@ -121,7 +128,7 @@
               {% endif %}
           </div>
 
-          <!-- Camera -->
+          <!-- live Camera video -->
           <div class="card-body p-0 position-relative">
               {% with scanner_input_class='visually-hidden' group_id=group.pk %}
                 {% include 'documents/partials/live_scanner.html' %}
@@ -165,13 +172,7 @@
           <div class="card-body border-top">
 
               <div class="d-flex justify-content-between align-items-center">
-
                   <strong>Barcodes</strong>
-
-                  <span class="badge text-bg-secondary">
-                      0
-                  </span>
-
               </div>
 
             <div class='col'>
@@ -182,6 +183,18 @@
                 </ul>
             </div>
 
+              <div class="d-flex justify-content-between align-items-center">
+                <p>Search Text: {{group.search_text}}</p>
+                <form
+                  method='post'
+                  action='{% url "documents:temp_group_update" pk=object.pk %}'
+                >
+                {% csrf_token %}
+                <input type="text" name="search_text" value="">
+                <input type="hidden" name="document_type_id" value="{{group.document_type_id.pk}}">
+                <button class='btn btn-primary' placeholder='Manual Search' type=submit>Search</button>
+                </form>
+              </div>
           </div>
 
           <!-- Footer -->
@@ -363,12 +376,14 @@
 {% endpartialdef %}
 
 
-
-
-
 {% block content %}
 <div class='container'>
-    <h5>Audit Location:{{group.audit_location}}</h5>
+    {% if group.audit_location %}
+      <a href='{% url "audits:audit_location_detail" group.audit_location.pk %}'>
+        Audit Location:{{group.audit_location}}
+      </a>
+    {% endif %}
+
     {% partial temp_group %}
 
     <div

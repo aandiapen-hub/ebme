@@ -214,6 +214,8 @@ def get_partially_matched_asset(data, temp_group_id=None):
     asset_ids = data.get("asset", {}).get("assets", [])
     # remove fully matched asset from partially matched list
     asset_ids = [x for x in asset_ids if x != asset_id]
+    too_many_assets = data.get("asset", {}).get("too_many_assets", [])
+
 
     if asset_ids:
         assets = Tblassets.objects.filter(pk__in=asset_ids)
@@ -242,6 +244,25 @@ def get_partially_matched_asset(data, temp_group_id=None):
                 obj=asset,
                 actions=actions
             ) ]
+    if too_many_assets:
+        actions = []
+        for item in too_many_assets.values():
+            actions.append(
+                Action(
+                    label=item['name'] + f" ({item['count']} found)",
+                    enabled=True,
+                    url=item['url'],
+                    color='primary'
+                )
+            )
+        items += [ MatchedItem(
+            item_type='Asset',
+            title='Asset Search results',
+            description='Too many results found',
+            obj=None,
+            actions=actions
+        ) ]
+
     return items
 
 
@@ -318,7 +339,7 @@ class AssetDataContext(
                 )
 
         partial_matches = MatchedGroup(
-            title='Partial Matches (matched on serial number only)',
+            title='Partial Matches',
             confidence='partial',
             items=[],
             color='secondary')

@@ -156,7 +156,7 @@
                                 hx-include="closest .htmx-model-select"
                                 hx-get="{{ widget.search_url }}"
                                 hx-push-url='false'
-                                hx-trigger="intersect once, input changed delay:300ms"
+                                hx-trigger="intersect, input changed delay:300ms"
                                 hx-target="#{{ widget.results_id }}"
                                 hx-indicator="#{{ widget.modal_id }}_spinner"
                                 hx-vals='{"fieldname":"{{widget.name}}"}'

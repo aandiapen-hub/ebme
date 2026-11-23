@@ -13,24 +13,27 @@
               </div>
         </div>
       {% else %}
-
         <div id="div_id_{{ field.name }}" class='d-flex p-1 gap-1 align-items-center' >
           <div>
+
             {{ field.label_tag }}
           </div>
           <div class="flex-grow-1">
               {{ field }}
           </div>
           <div>
-                <i class="bi  bi-x-circle text-danger"
-                  type='button'
-                    _="
-                    on click
-                        remove #div_id_{{field.name}}
-                        wait 100ms
-                        trigger submit on #filter-form
-                    ">
-                  </i>
+                {% if not field.field.locked %}
+                  <i class="bi  bi-x-circle text-danger"
+                    type='button'
+                      _="
+                      on click
+
+                          remove #div_id_{{field.name}}
+                          wait 100ms
+                          trigger submit on #filter-form
+                      ">
+                    </i>
+                {% endif %}
           </div>
 
         </div>
@@ -39,6 +42,11 @@
       {% endif %}
     {% endfor %}
 
+
+      <div id="div_id_add_filter" class='d-flex p-1 gap-1 align-items-center' >
+        <!-- column chooser modal (modal and modal open button)-->
+        {% include "django_filter_table/add_filter_modal.html" %}
+      </div>
   </div>
 
   <div class='row mt-1'>

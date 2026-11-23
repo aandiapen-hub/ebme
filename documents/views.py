@@ -523,7 +523,8 @@ class TempUploadGroupCreateView(LoginRequiredMixin, PermissionRequiredMixin, For
         if form.cleaned_data['audit_location']:
             group_type = DocumentTypes.objects.get(code='audit')
         else:
-            group_type = None # use model default
+            group_type = DocumentTypes.objects.get(code='asset_data') # use model default
+
         self.object = TempUploadGroup.objects.create(
             user=self.request.user,
             audit_location=form.cleaned_data['audit_location'],
@@ -675,6 +676,18 @@ class TempUploadGroupUpdate(LoginRequiredMixin, PermissionRequiredMixin, UpdateV
     def get_success_url(self):
         return reverse("documents:temp_group", kwargs={"pk": self.object.pk})
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        print('form was valid')
+        if self.request.htmx:
+            response['Hx-Redirect'] = self.get_success_url()
+            return response
+        else:
+            return response
+    
+    def form_invalid(self, form):
+        print('form errors', form.errors)
+        return super().form_invalid(form)
 
 class TempUploadMergedDataUpdate(LoginRequiredMixin, PermissionRequiredMixin, FormView):
     permission_required = "documents.change_tempuploadgroup"

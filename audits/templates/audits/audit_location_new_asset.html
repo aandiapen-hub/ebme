@@ -6,9 +6,13 @@
   <div class='container'>
 
     <div class='row'>
+      <h5>Create New asset from Audit</h5>
+      
       <div class='col'>
-          <h3>Audit Location: {{audit_location}}</h3>
-          <h5>Create New asset </h5>
+            <a href='{% url "audits:audit_location_detail" audit_location.pk %}'>
+              Audit Location:{{audit_location}}
+            </a>
+
       </div>
     <div>
 

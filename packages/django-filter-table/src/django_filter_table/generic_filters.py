@@ -179,7 +179,7 @@ def get_foreign_key_name_field(field):
 
     return field.name
 
-def create_foreign_key_contains_filter(model, field, lookup):
+def create_foreign_key_contains_filter(model, field, lookup,):
     field_path = get_foreign_key_name_field(field)
 
     return CharFilter(
@@ -306,17 +306,20 @@ FILTER_RULES = [
         create_date_filter,
 )]
 
-def generate_filter_for_field(model, field_name, lookup):
+def generate_filter_for_field(model, field_name, lookup, locked):
     try:
         field = model._meta.get_field(field_name)
+
     except FieldDoesNotExist:
         return None
 
     for condition, field_factory in FILTER_RULES:
         if condition(field, lookup):
-            return field_factory(model, field, lookup)
+            filter_field =field_factory(model, field, lookup)
+            filter_field.field.locked = locked
+            return filter_field
 
-    return create_default_filter(model, field, lookup)
+    return create_default_filter(model, field, lookup, locked)
 
 
 class CustomFilterSet(FilterSet):
@@ -369,7 +372,6 @@ class CustomFilterSet(FilterSet):
                     models.Q(),
                 )
 
-                print('short query running')
                 queryset = queryset.filter(term_q)
 
             # For search terms of 2 or more characters,
@@ -390,8 +392,7 @@ class CustomFilterSet(FilterSet):
                     *matching_queries[1:],
                     all=True
                 )
-                
-                print('long query running')
+
                 queryset = queryset.filter(pk__in=matching_jobs)
 
         return queryset
@@ -430,7 +431,8 @@ def get_universal_search_fields(filter_model, field_list):
 def dynamic_filterset_generator(
     filter_model: type[Model],
     universal_search_fields: list[str] | None = None,
-    active_filters: list[str] | None = None
+    active_filters: list[str] | None = None,
+    default_filters: list[str] | None =None
 ):
     """ 
         Dynamically generate a ``FilterSet`` subclass for the given model.
@@ -455,8 +457,12 @@ def dynamic_filterset_generator(
     )
     attritutes["filter_name_not"] = filter_name_not
 
+    if default_filters:
+        for f in default_filters:
+            attritutes[f] = get_filter_from_field_lookup(filter_model, f, locked=True)
+
     for f in active_filters:
-        attritutes[f] = get_filter_from_field_lookup(filter_model, f)
+        attritutes[f] = get_filter_from_field_lookup(filter_model, f, default_filters=default_filters)
 
     class Meta:
         model = filter_model
@@ -523,7 +529,7 @@ def get_filter_fields(model: type[Model], visible_columns: list[str]) -> dict[st
     return fields
 
 
-def get_filter_from_field_lookup(model, field_lookup):
+def get_filter_from_field_lookup(model, field_lookup, locked=False, default_filters=None):
     parts = field_lookup.split("__", 2)
     if len(parts) >= 2:
         field_name = parts[0]
@@ -533,6 +539,10 @@ def get_filter_from_field_lookup(model, field_lookup):
         field_name = parts[0]
         lookup_expr = "icontains"
 
+    if default_filter_fields:
+        if f"{field_name}__{lookup_expr}" in default_filter_fields:
+            locked = True
+
     return generate_filter_for_field(
-        model=model, field_name=field_name, lookup=lookup_expr
+        model=model, field_name=field_name, lookup=lookup_expr, locked=locked
     )

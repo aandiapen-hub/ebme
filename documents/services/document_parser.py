@@ -1,4 +1,6 @@
 import biip
+
+from django.urls import reverse
 from django.db.models import Q
 from assets.models import (
     AssetView,
@@ -33,6 +35,7 @@ def asset_data_builder(
     add_model=False,
     duplicatable_models=None,
     models_without_gtin=None,
+    model_ids=None,
     model_name_options=None,
     brandid=None,
     brand_name_options=None,
@@ -95,6 +98,7 @@ def asset_data_builder(
             "model_id": model_id,
             "duplicatable_models": duplicatable_models or [],
             "models_without_gtin": models_without_gtin or [],
+            "model_ids": model_ids or [],
             "id_label_photo": id_label_photo,
             "product_photo":product_photo
         },
@@ -282,26 +286,58 @@ def resolve_gtin(gtin):
     return model, part, add_gtin
 
 
-def find_partial_matches(serial, model_id=None, part_id=None):
+def find_partial_matches(serial=None, model_id=None, part_id=None, search_text=None):
+    q_search = Q()
+    if serial:
+        q_search |= Q(serialnumber__icontains=serial)
+    if search_text:
+        q_search |= Q(serialnumber__icontains=search_text)
+        q_search |= Q(assetid__icontains=search_text)
 
     known_gtin = model_id or part_id
-    assets_qs = AssetView.objects.filter(serialnumber__icontains=serial)
+    assets_qs = AssetView.objects.filter(q_search)
 
-    assets = list(assets_qs.values_list("pk", flat=True))
-    too_many_assets = len(assets) > 10
-
-    if not assets:
-        return {
-            "assets": [],
-            "too_many_assets": False,
-            "models_with_gtin": [],
-            "models_without_gtin": [],
-            "jobs": []
+    too_many_assets = {}
+    assets=[]
+    if serial:
+        too_many_assets['serialnumber'] = {
+            'name':'Serial Number',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={serial or search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
         }
+    if search_text:
+        too_many_assets['search_asset_assetid'] = {
+            'name':'Assets - Asset No. matches',
+            'url':reverse('assets:assets_list')+f"?assetid__icontains={search_text}",
+            'count': AssetView.objects.filter(assetid__icontains=search_text).count()
+        }
+        too_many_assets['search_asset_serialnumber'] = {
+            'name':'Assets - SN Matches',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+        
+
+    if assets_qs.count() < 10:
+        assets = list(assets_qs.values_list("pk", flat=True))
+
+    if search_text:
+        too_many_assets['search_job_assetid'] = {
+            'name':'Jobs - Asset No. matches',
+            'url':reverse('jobs:jobs_list')+f"?assetid__icontains={search_text}",
+            'count': JobView.objects.filter(assetid__icontains=search_text).count()
+        }
+        too_many_assets['search_job_serialnumber'] = {
+            'name':'Jobs - SN matches',
+            'url':reverse('jobs:jobs_list')+f"?serialnumber__icontains={search_text}",
+            'count': JobView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+
+
     models_without_gtin = []
     models_with_gtin = []
     
-    if not known_gtin:
+    if serial and not known_gtin:
         model_ids = list(assets_qs.values_list("modelid", flat=True))
 
         models_with_gtin = list(
@@ -318,23 +354,32 @@ def find_partial_matches(serial, model_id=None, part_id=None):
             ).values_list("pk", flat=True)
         )
 
-    jobs = JobView.objects.filter(assetid__in=assets).values_list('pk', flat=True)
+    if search_text:
+        models = list(
+            Tblmodel.objects.filter(
+                modelid__contains=search_text,
+            ).values_list("pk", flat=True)
+        )
+
 
     return {
         "assets": assets,
         "too_many_assets": too_many_assets,
         "models_with_gtin": models_with_gtin,
         "models_without_gtin": models_without_gtin,
-        'jobs': jobs,
+        "models": models,
+        'jobs': [],
     }
 
 
-def gs1_resolver(parsed_data):
+def gs1_resolver(parsed_data, search_text):
     asset_no = parsed_data.get("ASSET_NO")
     gtin = parsed_data.get("GTIN")
     serial = parsed_data.get("SERIAL")
     prod_date = parsed_data.get("PROD DATE")
     ai_used = parsed_data.get("ai_used", False)
+    
+    
     key_information = {
         'GS1':[],
         'asset':[],
@@ -462,13 +507,15 @@ def gs1_resolver(parsed_data):
     # -------------------------
     # 4. Partial match
     # -------------------------
-    if serial and not gs1_asset:
-        result = find_partial_matches(serial, model_id, part_id)
+    if not gs1_asset and (serial or search_text) :
+
+        result = find_partial_matches(serial, model_id, part_id, search_text)
 
         assets = result["assets"]
         too_many_assets = result["too_many_assets"]
         models_with_gtin = result["models_with_gtin"]
         models_without_gtin = result["models_without_gtin"]
+        model_ids = result['models']
         jobs += result['jobs']
 
         if assets:
@@ -626,6 +673,7 @@ def gs1_resolver(parsed_data):
         duplicatable_models=models_with_gtin,
         models_without_gtin=models_without_gtin,
         model_name_options=model_name_options,
+        model_ids=model_ids,
         brandid=brandid,
         brand_name_options=brand_name_options,
         brand_ids=brand_ids,
@@ -797,7 +845,7 @@ def temp_group_resolver(group_id):
 
     resolver = RESOLVER_MAP.get(group.document_type_id.code, gs1_resolver)
     if data and resolver:
-        resolved_data = resolver(data)
+        resolved_data = resolver(data, search_text=group.search_text)
         group.extracted_json.update({"resolved": resolved_data})
         group.save(update_fields=["extracted_json"])
 

@@ -22,5 +22,21 @@
       </div>
     </div>
 
+    <div class='row'>
+      <div class='col vh-100 overflow-auto'>
+        <h5>Searches</h5>
+        {% for group in  audit_location.scanned_item.all %} 
+            <div class='row'>
+              <div
+              hx-trigger='load'
+              hx-target='this'
+              hx-swap='outerHTML'
+              hx-get='{% url "documents:temp_group" pk=group.pk %}?mini=true'
+              >
+            </div>
+        {% endfor %}
+      <div>
+      </div>
+    </div>
   </div>
 {% endblock %}

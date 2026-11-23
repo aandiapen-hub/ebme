@@ -1,6 +1,7 @@
 from documents.models import TempUploadGroup, DocumentTypes
 from datetime import datetime
 from assets.models import Tblbrands, Tblcategories
+from audits.models import CombinedModels
 
 
 def map_service_report_data_to_job(resolved_data):
@@ -20,6 +21,16 @@ def map_delivery_note(resolved_data):
     auto_update_fields = '__all__'
     return payload, auto_update_fields
 
+def map_audit_new_asset(resolved_data):
+    payload = resolved_data.get("asset", None)
+    for field, value in payload.items():
+        if field == "prod_date" and isinstance(value,str):
+            payload[field] = datetime.strptime(value, "%y%m%d").date()
+        if field == 'modelid':
+            payload[field] = CombinedModels.objects.get(existing=value)
+            
+    auto_update_fields = '__all__'
+    return payload, auto_update_fields
 
 def map_asset_data(resolved_data):
     payload = resolved_data.get("asset", None)
@@ -50,6 +61,7 @@ def map_part_create_data(resolved_data):
 INITIAL_PAYLOAD_MAP = {
     'service_report': map_service_report_data_to_job,
     'delivery_note': map_delivery_note,
+    'audit': map_audit_new_asset,
     'asset_data': map_asset_data,
     "create_model": map_model_create_data,
     "update_model": map_model_update_data,

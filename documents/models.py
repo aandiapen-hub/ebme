@@ -1,4 +1,5 @@
 from enum import property
+from django.core.validators import MinLengthValidator
 import os
 from typing_extensions import Doc
 from django.db import models
@@ -90,6 +91,7 @@ class TempUploadGroup(models.Model):
 
     combined_ocr_text = models.TextField(blank=True)
     extracted_json = models.JSONField(default=dict, blank=True)
+    search_text = models.CharField(null=True, blank=True, max_length=10, validators=[MinLengthValidator(3)])
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

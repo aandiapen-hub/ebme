@@ -82,6 +82,7 @@ def extract_information_from_temp_group(group_id):
     temp_group_resolver(group_id)
 
 
+
 def quick_group_processor(temporary_upload):
     group = temporary_upload.group
 
@@ -109,8 +110,10 @@ def quick_group_processor(temporary_upload):
 
 @task
 def quick_group_processor_task(temporary_upload):
+    print('quick group processor task running')
     return quick_barcode_processor(temporary_upload)
 
 def quick_barcode_processor(barcode):
+    # used to quickly add parts and test eq to jobs
     resolved_data = rapid_gs1_resolver(barcode)
     return resolved_data

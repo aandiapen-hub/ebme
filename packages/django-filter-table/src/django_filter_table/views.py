@@ -242,6 +242,7 @@ class FilteredTableView(
     quick_filters: dict[str, object] | None = None
     additional_session_filters: tuple[str] | None = None # typle of filter function names. the filter functions needs to be defined on the child class and applied via session
     template_columns: list[str] | None = None
+    default_filters: list[str] | None = None
     '''
         Base class for filterable, searchable, exportable table views.
         Subclasses must define the table title, model, the column used
@@ -608,6 +609,12 @@ class FilteredTableView(
                 if "summary_field" in key or field in key:
                     del data[key]
 
+        # inject default filter from the child
+        if self.default_filters:
+            for field, value in self.default_filters.items():
+                if field not in data:
+                    data[field] = value
+
         qs = self.get_queryset()
 
         if self.request.method == "GET":
@@ -637,6 +644,8 @@ class FilteredTableView(
                 "sort",
             ]
         ]
+
+
         new_filter = self.request.GET.get("new_active_filter")
         if new_filter is not None and new_filter in active_filters:
             return None
@@ -661,6 +670,7 @@ class FilteredTableView(
             self.model,
             universal_search_fields=self.universal_search_fields,
             active_filters=active_filters,
+            default_filters=self.default_filters,
         )
 
     def get_template_names(self):

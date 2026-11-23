@@ -86,8 +86,6 @@
             <div class='d-flex flex-nowrap gap-1'>
               <!-- column chooser modal (modal and modal open button)-->
               {% include "django_filter_table/buttons/column_chooser_button.html" with column_chooser_model=model_name success_url=request.url %}
-              <!-- column chooser modal (modal and modal open button)-->
-              {% include "django_filter_table/add_filter_modal.html" %}
             </div>
             <!-- count of results -->
             {% include "django_filter_table/summary_data.html" %}

@@ -172,6 +172,7 @@ class TempUploadGroupUpdateForm(forms.ModelForm):
         model = TempUploadGroup
         fields = (
             'document_type_id',
+            'search_text'
         )
 
 

@@ -24,12 +24,17 @@ def get_fully_matched_asset(data, temp_group_id=None):
     items = [] 
     asset = Tblassets.objects.filter(pk=asset_id).first()
     if asset:
+        audit_item = asset.audit_items.first()
+    else:
+        audit_item = None
+
+    if audit_item:
         actions = []
         actions.append(
             Action(
-                label='Open',
+                label='Review Item',
                 enabled=True,
-                url=f"{reverse("assets:view_asset", kwargs={'pk':asset.pk})}?{query_params}",
+                url=f"{reverse("audits:audit_item_detail", kwargs={'pk':audit_item.pk})}?{query_params}",
                 color='primary'
             )
         )
@@ -54,21 +59,14 @@ def get_partially_matched_asset(data, temp_group_id=None):
     if asset_ids:
         assets = Tblassets.objects.filter(pk__in=asset_ids)
         for asset in assets:
+            audit_item = asset.audit_items.first()
             actions = []
             actions.append(
                 Action(
-                    label='Open',
+                    label='Review Item',
                     enabled=True,
-                    url=f"{reverse("assets:view_asset", kwargs={'pk': asset.pk})}?{query_params}",
-                    color='outline-secondary'
-                )
-            )
-            actions.append(
-                Action(
-                    label='Update',
-                    enabled=True,
-                    url=f"{reverse("assets:update_asset", kwargs={'pk': asset.pk})}?{query_params}",
-                    color='warning'
+                    url=f"{reverse("audits:audit_item_detail", kwargs={'pk':audit_item.pk})}?{query_params}",
+                    color='primary'
                 )
             )
             items += [ MatchedItem(

@@ -50,8 +50,8 @@ _="on click set value of #filter_list_search_box to '' then trigger input on #fi
                                               <button id='button_{{lookup.lookup_expr}}' class="btn btn-outline-primary" 
                                                 
                                                   hx-get="{% querystring new_active_filter=lookup.lookup_expr %}"
-                                                  hx-target="#div_filter_fields"
-                                                  hx-swap="beforeend"
+                                                  hx-target="#div_id_add_filter"
+                                                  hx-swap="beforebegin"
                                                   hx-trigger='click'
                                                   data-bs-dismiss="modal"
                                                   hx-include="#filter-form input, #filter-form select"

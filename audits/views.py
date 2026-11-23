@@ -1,4 +1,3 @@
-from assets.views import UNIVERSAL_SEARCH_FIELDS
 from django.shortcuts import render
 from django.urls import reverse
 from django.http import HttpResponse, HttpResponseRedirect
@@ -17,6 +16,7 @@ from django.views.generic import (
 )
 from django_filter_table.views import FilteredTableView, TableAction
 from django_filter_table.utils import add_htmx_message
+from documents.mixins import TempUploadMixin
 
 from .models import (
     AuditLocation,
@@ -112,7 +112,16 @@ class AuditLocationDetailView(
     template_name = 'audits/audit_location_detail.html'
     context_object_name = 'audit_location'
     permission_required = "audits.view_auditlocation"
-
+    '''
+    def get_queryset(self):
+        from django.db.models import Prefetch
+        return super().get_queryset().prefetch_related(
+            Prefetch(
+                'items',
+                queryset=AuditItem.objects.select_related('audit', 'asset', 'asset__modelid')
+            )
+        )
+    '''
 class AuditLocationListView(
     LoginRequiredMixin,
     FilteredTableView,
@@ -527,6 +536,7 @@ class AssetChangeProposalReviewView(
 
 class NewAssetProposalCreateView(
     LoginRequiredMixin,
+    TempUploadMixin,
     FormView,
 ):
     form_class = NewAssetProposalForm
@@ -535,7 +545,12 @@ class NewAssetProposalCreateView(
 
     def get_initial(self):
         initial = super().get_initial()
+
+        audit_location_id = self.kwargs['pk']
+        audit_location = AuditLocation.objects.get(pk=audit_location_id)
+
         initial['audit_location_id'] = self.kwargs['pk']
+        initial['customerid'] = str(audit_location.location.customerid.pk)
         return initial
 
     def get_context_data(self, **kwargs):
