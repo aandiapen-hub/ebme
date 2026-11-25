@@ -83,16 +83,17 @@ def extract_information_from_temp_group(group_id):
 
 
 
-def quick_group_processor(temporary_upload):
-    group = temporary_upload.group
+def quick_group_processor(temp_group_id):
+    group = TempUploadGroup.objects.get(pk=temp_group_id) 
 
-    barcode_data = temporary_upload.barcode_data
-    if not barcode_data:
-        barcode_data = extract_barcode_from_file(temporary_upload)
+    qs = group.temp_uploads.all()
+    # check and extract barcode data
+    null_barcode_qs = qs.filter(
+        Q(barcode_data={}) | Q(barcode_data__isnull=True)
+    )
 
-    keys = ("text", "parsed")
-
-    barcode_lists = list(group.temp_uploads.all().values_list("barcode_data", flat=True))
+    [extract_barcode_from_file(obj) for obj in null_barcode_qs]
+    barcode_lists = list(qs.values_list("barcode_data", flat=True))
     flattened_barcode_list = [
         barcode for barcode_list in barcode_lists for barcode in barcode_list
     ]
@@ -109,9 +110,8 @@ def quick_group_processor(temporary_upload):
     temp_group_resolver(group.pk)
 
 @task
-def quick_group_processor_task(temporary_upload):
-    print('quick group processor task running')
-    return quick_barcode_processor(temporary_upload)
+def quick_group_processor_task(temp_group_id):
+    return quick_group_processor(temp_group_id)
 
 def quick_barcode_processor(barcode):
     # used to quickly add parts and test eq to jobs

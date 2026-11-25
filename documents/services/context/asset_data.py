@@ -256,8 +256,8 @@ def get_partially_matched_asset(data, temp_group_id=None):
                 )
             )
         items += [ MatchedItem(
-            item_type='Asset',
-            title='Asset Search results',
+            item_type='Search',
+            title='Assets and Job Searches',
             description='Too many results found',
             obj=None,
             actions=actions

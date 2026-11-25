@@ -141,7 +141,7 @@ urlpatterns = [
         name="extract_text",
     ),
     path(
-        "documents/<uuid:pk>/extract_text",
+        "documents/<uuid:pk>/quick_extract_text",
         QuickExtractDataFromGroup.as_view(),
         name="quick_extract_data",
     ),

@@ -319,7 +319,7 @@ def generate_filter_for_field(model, field_name, lookup, locked):
             filter_field.field.locked = locked
             return filter_field
 
-    return create_default_filter(model, field, lookup, locked)
+    return create_default_filter(model, field, lookup)
 
 
 class CustomFilterSet(FilterSet):
@@ -539,8 +539,8 @@ def get_filter_from_field_lookup(model, field_lookup, locked=False, default_filt
         field_name = parts[0]
         lookup_expr = "icontains"
 
-    if default_filter_fields:
-        if f"{field_name}__{lookup_expr}" in default_filter_fields:
+    if default_filters:
+        if f"{field_name}__{lookup_expr}" in default_filters.keys():
             locked = True
 
     return generate_filter_for_field(

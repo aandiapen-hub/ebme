@@ -325,12 +325,17 @@ def find_partial_matches(serial=None, model_id=None, part_id=None, search_text=N
         too_many_assets['search_job_assetid'] = {
             'name':'Jobs - Asset No. matches',
             'url':reverse('jobs:jobs_list')+f"?assetid__icontains={search_text}",
-            'count': JobView.objects.filter(assetid__icontains=search_text).count()
+            'count': JobView.objects.filter(assetid__pk__icontains=search_text).count()
         }
         too_many_assets['search_job_serialnumber'] = {
             'name':'Jobs - SN matches',
             'url':reverse('jobs:jobs_list')+f"?serialnumber__icontains={search_text}",
             'count': JobView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+        too_many_assets['search_job_jobid'] = {
+            'name':'Jobs - Job No. matches',
+            'url':reverse('jobs:jobs_list')+f"?jobid__icontains={search_text}",
+            'count': JobView.objects.filter(jobid__icontains=search_text).count()
         }
 
 
@@ -844,7 +849,8 @@ def temp_group_resolver(group_id):
         data = group.extracted_json.get("merged_parsed_barcode", {}).get('values',{})
 
     resolver = RESOLVER_MAP.get(group.document_type_id.code, gs1_resolver)
-    if data and resolver:
+    if (data or group.search_text) and resolver:
+        print('this is running***&')
         resolved_data = resolver(data, search_text=group.search_text)
         group.extracted_json.update({"resolved": resolved_data})
         group.save(update_fields=["extracted_json"])

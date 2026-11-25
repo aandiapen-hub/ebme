@@ -216,13 +216,15 @@
                     hx-swap="none">
                     Process {% if group.extracted_json.resolved.ai_required %} <i class="bi bi-patch-exclamation-fill"></i>{% endif %}
                 </button>
+
                 <button class="btn btn-sm btn-outline-primary"
                     {% if not group.processable %}disabled{% endif %}
                     hx-post="{% url "documents:quick_extract_data" pk=group.pk %}"
                     hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
                     hx-swap="none">
-                    Quick Process (w/o AI) 
+                    Quick Process (w/o AI)
                 </button>
+
               </div>
 
               <div class="d-flex gap-2">

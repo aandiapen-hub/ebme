@@ -475,9 +475,9 @@ class QuickExtractDataFromGroup(LoginRequiredMixin, PermissionRequiredMixin, For
         group_id = str(self.kwargs.get("pk"))
 
         self.object = get_object_or_404(TempUploadGroup, pk=group_id)
+        print('this quick group processor is running')
 
-        task = quick_group_processor_task.enqueue(group_id=group_id)
-
+        task = quick_group_processor_task.enqueue(temp_group_id=str(self.object.pk))
         self.object.task_result_id = str(task.id)
         self.object.save()
 
@@ -678,7 +678,12 @@ class TempUploadGroupUpdate(LoginRequiredMixin, PermissionRequiredMixin, UpdateV
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        print('form was valid')
+
+        group_id = str(self.object.pk)
+        task = quick_group_processor_task.enqueue(group_id=group_id)
+        self.object.task_result_id = str(task.id)
+        self.object.save()
+
         if self.request.htmx:
             response['Hx-Redirect'] = self.get_success_url()
             return response
