@@ -281,6 +281,12 @@ class FilteredTableView(
             },
         }
 
+    example of default filter:
+
+    default_filters = {
+        'asset_status_id__iexact': 1,
+    }
+
     example of additional_session_filters defined on child:
         first: define the class attribute in the child
         additional_filters = (

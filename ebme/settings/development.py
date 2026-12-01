@@ -12,7 +12,7 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'FALSE') == 'True'
-
+DEV = True
 ALLOWED_HOSTS = ['127.0.0.1','192.168.1.241', '10.152.19.112','192.168.100.138']
 
 INSTALLED_APPS += ["debug_toolbar"]

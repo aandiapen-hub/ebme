@@ -131,9 +131,6 @@ class FilteredAssetTableView(
             color='outline-secondary'
         ),
     ]
-    default_filters = {
-        'asset_status_id__iexact': 1,
-    }
 
 class AssetToJobView(
     LoginRequiredMixin, PermissionRequiredMixin, RoutingViewMixin):

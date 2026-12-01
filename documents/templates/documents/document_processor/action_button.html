@@ -1,6 +1,14 @@
 
 {% if action.enabled %}
-<a type='button' href="{{ action.url }}" class="btn btn-sm btn-{{action.color}}">{{action.label}}</a>
+<a type='button' href="{{ action.url }}" class="btn btn-sm btn-{{action.color}}  position-relative">
+  {{action.label}}
+  {% if action.count %}
+  <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+    {{action.count}}
+      <span class="visually-hidden">count</span>
+    </span>
+  {% endif %}
+</a>
 {% else %}
 <button type='button' class="btn btn-sm btn-{{action.color}} disabled" aria-disabled='true'>{{action.label}}</button>
 {% endif %}

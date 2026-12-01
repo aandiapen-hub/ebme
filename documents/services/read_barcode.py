@@ -87,9 +87,14 @@ def extract_barcode_from_file(file):
 def merge_barcode_parsed(barcodes):
     merged = {}
     conflicts = {}
+    gs1_code_found = False
 
     for code in barcodes:
         parsed = code.get("parsed", {})
+
+        if parsed.get('gs1_code_found'):
+            gs1_code_found = True
+
 
         for key, value in parsed.items():
             if key not in merged:
@@ -108,6 +113,7 @@ def merge_barcode_parsed(barcodes):
 
 
     return {
+        "gs1_code_found":gs1_code_found,
         "values": merged,
         "conflicts": {k: list(v) for k, v in conflicts.items()},
         "has_conflicts": bool(conflicts),

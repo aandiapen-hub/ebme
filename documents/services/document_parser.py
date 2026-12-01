@@ -1,3 +1,5 @@
+from re import search
+
 import biip
 
 from django.urls import reverse
@@ -58,6 +60,7 @@ def asset_data_builder(
     id_label_photo=False,
     product_photo=False,
     ai_required=False,
+    search_text=None,
 ):
     return {
         "gtin": {
@@ -124,6 +127,7 @@ def asset_data_builder(
         },
         'key_information': key_information,
         'ai_required': ai_required,
+        'search_text': search_text,
     }
 
 
@@ -208,6 +212,7 @@ def parse_gs1code(scanned_code=None):
 
     output = {}
     non_gs1_codes = []
+    gs1_code_found = False
 
     for code in gs1_codes:
         # ignore internal codes
@@ -216,6 +221,8 @@ def parse_gs1code(scanned_code=None):
         if parsed_gs1.gs1_message is None:
             non_gs1_codes.append(code)
             continue
+
+        gs1_code_found = True
 
         for es in parsed_gs1.gs1_message.element_strings:
             if es.ai.ai == '91' and len(parsed_gs1.gs1_message.element_strings)==1:
@@ -229,6 +236,7 @@ def parse_gs1code(scanned_code=None):
             if es.ai.data_title == "GIAI":
                 output["ASSET_NO"] = es.value[-7:]
 
+    output['gs1_code_found'] = gs1_code_found
     output['non_gs1_codes'] = non_gs1_codes
     return output
 
@@ -297,46 +305,12 @@ def find_partial_matches(serial=None, model_id=None, part_id=None, search_text=N
     known_gtin = model_id or part_id
     assets_qs = AssetView.objects.filter(q_search)
 
-    too_many_assets = {}
-    assets=[]
-    if serial:
-        too_many_assets['serialnumber'] = {
-            'name':'Serial Number',
-            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={serial or search_text}",
-            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
-        }
-    if search_text:
-        too_many_assets['search_asset_assetid'] = {
-            'name':'Assets - Asset No. matches',
-            'url':reverse('assets:assets_list')+f"?assetid__icontains={search_text}",
-            'count': AssetView.objects.filter(assetid__icontains=search_text).count()
-        }
-        too_many_assets['search_asset_serialnumber'] = {
-            'name':'Assets - SN Matches',
-            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={search_text}",
-            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
-        }
-        
 
     if assets_qs.count() < 10:
         assets = list(assets_qs.values_list("pk", flat=True))
-
-    if search_text:
-        too_many_assets['search_job_assetid'] = {
-            'name':'Jobs - Asset No. matches',
-            'url':reverse('jobs:jobs_list')+f"?assetid__icontains={search_text}",
-            'count': JobView.objects.filter(assetid__pk__icontains=search_text).count()
-        }
-        too_many_assets['search_job_serialnumber'] = {
-            'name':'Jobs - SN matches',
-            'url':reverse('jobs:jobs_list')+f"?serialnumber__icontains={search_text}",
-            'count': JobView.objects.filter(serialnumber__icontains=search_text).count()
-        }
-        too_many_assets['search_job_jobid'] = {
-            'name':'Jobs - Job No. matches',
-            'url':reverse('jobs:jobs_list')+f"?jobid__icontains={search_text}",
-            'count': JobView.objects.filter(jobid__icontains=search_text).count()
-        }
+        too_many_assets = False 
+    else:
+        too_many_assets = True
 
 
     models_without_gtin = []
@@ -365,6 +339,8 @@ def find_partial_matches(serial=None, model_id=None, part_id=None, search_text=N
                 modelid__contains=search_text,
             ).values_list("pk", flat=True)
         )
+    else:
+        models = []
 
 
     return {
@@ -383,14 +359,23 @@ def gs1_resolver(parsed_data, search_text):
     serial = parsed_data.get("SERIAL")
     prod_date = parsed_data.get("PROD DATE")
     ai_used = parsed_data.get("ai_used", False)
-    
-    
+
     key_information = {
         'GS1':[],
         'asset':[],
         'photos':[],
     }
 
+    if parsed_data.get('gs1_code_found', False):
+        search_text = None
+
+        key_information['GS1'].append(new_key_information(
+            name='Manual Search Disabled',
+            value='', 
+            comment='GS1 information found',
+            color='secondary'
+        ))
+    
     # defaults
     known_model = None
     known_part = None
@@ -415,12 +400,6 @@ def gs1_resolver(parsed_data, search_text):
     if giai_asset:
         jobs = list(giai_asset.jobs.all().values_list("pk", flat=True))
 
-    key_information['GS1'].append(new_key_information(
-        name='GIAI - Asset Number',
-        value=asset_no or 'Missing', 
-        comment='' if asset_no else 'Scan or enter asset number',
-        color='success' if asset_no else 'secondary'
-    ))
     
     if asset_no:
         key_information['GS1'].append(new_key_information(
@@ -429,8 +408,10 @@ def gs1_resolver(parsed_data, search_text):
             comment='' if giai_asset else 'Not Found',
             color='success' if giai_asset else 'danger'
         ))
-    
-    create_asset = not bool(giai_asset)
+   
+    # create asset if asset number was decoded, but no matching asset found on db
+    if asset_no:
+        create_asset = not bool(giai_asset)
     
     # return if only a giai code was
     # else continut to compare giai vs gs1 asset
@@ -523,7 +504,7 @@ def gs1_resolver(parsed_data, search_text):
         model_ids = result['models']
         jobs += result['jobs']
 
-        if assets:
+        if assets and serial:
 
             key_information['asset'].append(new_key_information(
                 name='Serial Number',
@@ -531,8 +512,8 @@ def gs1_resolver(parsed_data, search_text):
                 comment='Multiple Assets found',
                 color='warning'
             ))
-
-        create_asset = True
+        if serial:
+            create_asset = True
 
     # -------------------------
     # 5. Model
@@ -601,7 +582,7 @@ def gs1_resolver(parsed_data, search_text):
     # if key gs1 information or model not found on database:
     id_label_photo = False
     product_photo = False
-    if not model_id or not serial:
+    if gtin and not model_id:
         id_label_photo = parsed_data.get('id_label_photo')
         product_photo = parsed_data.get('product_photo')
 
@@ -696,7 +677,8 @@ def gs1_resolver(parsed_data, search_text):
         key_information=key_information,
         id_label_photo=id_label_photo,
         product_photo=product_photo,
-        ai_required=ai_required
+        ai_required=ai_required,
+        search_text=search_text,
     )
 
 

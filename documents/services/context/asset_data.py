@@ -11,6 +11,8 @@ from .context_action import(
 from assets.models import (
     Tblmodel,
     Tblassets,
+    AssetView,
+    JobView
 )
 
 
@@ -211,6 +213,8 @@ def get_partially_matched_asset(data, temp_group_id=None):
     items = []
 
     asset_id = data.get("asset", {}).get("asset_id")
+    serial = data.get("asset", {}).get("serialnumber")
+    search_text = data.get("search_text")
     asset_ids = data.get("asset", {}).get("assets", [])
     # remove fully matched asset from partially matched list
     asset_ids = [x for x in asset_ids if x != asset_id]
@@ -244,21 +248,63 @@ def get_partially_matched_asset(data, temp_group_id=None):
                 obj=asset,
                 actions=actions
             ) ]
-    if too_many_assets:
+
+    searches = {}
+    if serial:
+        searches['serialnumber'] = {
+            'name':'Serial Number',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={serial or search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=serial or search_text).count()
+        }
+    if search_text:
+        searches['search_asset_assetid'] = {
+            'name':'Assets - Asset No.',
+            'url':reverse('assets:assets_list')+f"?assetid__icontains={search_text}",
+            'count': AssetView.objects.filter(assetid__icontains=search_text).count()
+        }
+        searches['search_asset_serialnumber'] = {
+            'name':'Assets - SN',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+
+        searches['search_job_assetid'] = {
+            'name':'Jobs - Asset No.',
+            'url':reverse('jobs:jobs_list')+f"?assetid__icontains={search_text}",
+            'count': JobView.objects.filter(assetid__pk__icontains=search_text).count()
+        }
+        searches['search_job_serialnumber'] = {
+            'name':'Jobs - SN',
+            'url':reverse('jobs:jobs_list')+f"?serialnumber__icontains={search_text}",
+            'count': JobView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+        searches['search_job_jobid'] = {
+            'name':'Jobs - Job No.',
+            'url':reverse('jobs:jobs_list')+f"?jobid__icontains={search_text}",
+            'count': JobView.objects.filter(jobid__icontains=search_text).count()
+        }
+
+
         actions = []
-        for item in too_many_assets.values():
+        for item in searches.values():
+            color = 'primary'
+
+            if item['count'] == 0:
+                color = 'secondary'
+
             actions.append(
                 Action(
-                    label=item['name'] + f" ({item['count']} found)",
+                    label=item['name'],
                     enabled=True,
                     url=item['url'],
-                    color='primary'
+                    color=color,
+                    count=item['count']
                 )
             )
         items += [ MatchedItem(
             item_type='Search',
             title='Assets and Job Searches',
-            description='Too many results found',
+            description='',
             obj=None,
             actions=actions
         ) ]

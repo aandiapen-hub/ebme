@@ -8,6 +8,7 @@ class Action:
     enabled: bool = True
     color: str = 'secondary'
     url: str | None = None
+    count: str | None = None
 
 @dataclass
 class MatchedItem:

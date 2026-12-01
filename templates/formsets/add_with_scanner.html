@@ -84,7 +84,7 @@
             _='on click trigger start on #scanner then hide me then remove @hidden from #live_scanner'>
             Start Live Scan
           </button>
-              {% with scanner_input_class='visually-hidden' group_id=group.pk %}
+              {% with group_id=group.pk %}
                 {% include 'documents/partials/live_scanner.html' %}
               {% endwith %}
   </form>

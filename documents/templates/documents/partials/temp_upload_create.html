@@ -32,7 +32,7 @@
             autocorrect="off"
             spellcheck="false"
             {% if not quick_scanner %} inputmode='none' {% endif %}
-            class='form-control {{scanner_input_class}}'
+            class='form-control visually-hidden'
             placeholder={{ scan_placeholder|default:"Search" }}
           _="on change debounced at 500ms
 
@@ -103,6 +103,14 @@
           _='on click call #files{{group_id}}.click()'
           type='button'><i class="bi bi-camera"></i></button>
 
+
+
+        <input id='search_text_{{group_id}}' type='text' name='text_search' class='form-control' {% if group.gs1_code_found %} disabled {% endif %} placeholder='Search'
+        _='on change show next <button.submit-button/>'
+               value={% if not quick_scanner %} '{{group.search_text}}' {% endif %}
+        >
+      <button class='btn btn-primary submit-button' placeholder='Manual Search' type=submit
+        _='on load hide me'>Search</button>
     </div>
 
   </form>

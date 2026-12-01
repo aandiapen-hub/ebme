@@ -238,8 +238,9 @@ def delete_object_document_links(obj):
     orphaned_documents.delete()
 
 
-def save_temp_document(user, group_id=None, file=None, scanned_code=None):
+def save_temp_document(user, group_id=None, file=None, scanned_code=None, search_text=None):
 
+    scanned = None
     # non staff users can only have 1 scan group
     if not user.is_staff:
         user.temp_upload_group.all().delete()
@@ -253,7 +254,11 @@ def save_temp_document(user, group_id=None, file=None, scanned_code=None):
     else:
         group = TempUploadGroup.objects.create(
             user=user,
+            search_text=search_text,
         )
+    if search_text:
+        group.search_text = search_text
+        group.save(update_fields=['search_text'])
 
     if file:
         scanned = TemporaryUpload.from_uploaded_file(
@@ -287,16 +292,15 @@ def save_temp_document(user, group_id=None, file=None, scanned_code=None):
             barcode_data=barcode_data,
         )
 
-    if scanned:
-        quick_group_processor(scanned)
+    quick_group_processor(group.pk)
 
-        # update group document type
-        group.refresh_from_db()
-        is_asset_data = (
-            group.extracted_json.get("resolved", {}).get("gtin", {}).get("value", False)
-        )
-        if is_asset_data and group.document_type_id.code == 'unknown':
-            group.document_type_id.code = 'asset_data' 
-            group.save()
+    # update group document type
+    group.refresh_from_db()
+    is_asset_data = (
+        group.extracted_json.get("resolved", {}).get("gtin", {}).get("value", False)
+    )
+    if is_asset_data and group.document_type_id.code == 'unknown':
+        group.document_type_id.code = 'asset_data' 
+        group.save()
 
-        return scanned
+    return scanned, group

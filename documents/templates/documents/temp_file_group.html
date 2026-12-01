@@ -114,7 +114,7 @@
           <div class="card-header d-flex justify-content-between align-items-center">
 
               <div>
-                        {% with scanner_input_class='visually-hidden' group_id=group.pk %}
+                        {% with group_id=group.pk %}
                           {% include 'documents/partials/temp_upload_create.html' %}
                         {% endwith %}
               </div>
@@ -130,7 +130,7 @@
 
           <!-- live Camera video -->
           <div class="card-body p-0 position-relative">
-              {% with scanner_input_class='visually-hidden' group_id=group.pk %}
+              {% with group_id=group.pk %}
                 {% include 'documents/partials/live_scanner.html' %}
               {% endwith %}
           </div>
@@ -182,19 +182,6 @@
                   {% endfor %}
                 </ul>
             </div>
-
-              <div class="d-flex justify-content-between align-items-center">
-                <p>Search Text: {{group.search_text}}</p>
-                <form
-                  method='post'
-                  action='{% url "documents:temp_group_update" pk=object.pk %}'
-                >
-                {% csrf_token %}
-                <input type="text" name="search_text" value="">
-                <input type="hidden" name="document_type_id" value="{{group.document_type_id.pk}}">
-                <button class='btn btn-primary' placeholder='Manual Search' type=submit>Search</button>
-                </form>
-              </div>
           </div>
 
           <!-- Footer -->
@@ -387,7 +374,7 @@
     {% endif %}
 
     {% partial temp_group %}
-
+    {{group.gs1_code_found}}
     <div
     hx-get='{% url "documents:task_progress" pk=group.pk %}'
     hx-trigger='load, every 3s'

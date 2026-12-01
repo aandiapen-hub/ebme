@@ -558,13 +558,15 @@ class TemporaryUploadCreateView(LoginRequiredMixin, PermissionRequiredMixin, For
         scanned_code = self.request.POST.get("scanned_code", None)
         raw_group_id = self.request.GET.get("group", None)
         group_id = raw_group_id if self.is_uuid(raw_group_id) else None
+        search_text = self.request.POST.get('text_search')
 
         try:
-            self.object = save_temp_document(
+            self.object,group = save_temp_document(
                 user=self.request.user,
                 group_id=group_id,
                 file=file,
                 scanned_code=scanned_code,
+                search_text=search_text,
             )
         except ValidationError as e:
             form.add_error(None, str(e))
@@ -572,51 +574,31 @@ class TemporaryUploadCreateView(LoginRequiredMixin, PermissionRequiredMixin, For
 
         if self.request.htmx:
             group_document_count = TemporaryUpload.objects.filter(
-                group=self.object.group
+                group=group
             ).count()
 
-            current_url = self.request.headers.get("HX-Current-URL", None)
-            if current_url:
-                path = urlparse(current_url).path
-                group_list_view = "/user_temp_files/" in path
-            else:
-                group_list_view = False
+            context = {"file": self.object, "group": group}
+            context.update(
+                **build_document_context(
+                    user=self.request.user, temp_group=group
+                )
+            )
 
-            if group_document_count == 1 and group_list_view:
-                context = {"group": self.object.group, "temp_files": [self.object]}
-                self.object.group.refresh_from_db()
-                context.update(
-                    **build_document_context(
-                        user=self.request.user, temp_group=self.object.group
-                    )
-                )
-                response = render(
-                    self.request,
-                    "documents/temp_file_group.html#mini_temp_group",
-                    context=context,
-                )
-                response["HX-Retarget"] = "#images_div"
-                response["HX-Trigger"] = json.dumps({"data_resolved": True})
-                return response
-            else:
-                context = {"file": self.object, "group": self.object.group}
-                context.update(
-                    **build_document_context(
-                        user=self.request.user, temp_group=self.object.group
-                    )
-                )
-
+            if self.object:
                 if self.object.file:
                     template = "documents/partials/temp_file.html"
-                    target = f"#images_row_{self.object.group.pk}"
+                    target = f"#images_row_{group.pk}"
                 else:
                     template = "documents/partials/temp_file_barcode_only.html"
-                    target = f"#barcodes_row_{self.object.group.pk}"
+                    target = f"#barcodes_row_{group.pk}"
 
                 response = render(self.request, template, context)
                 response["HX-Retarget"] = target
                 response["HX-Trigger"] = json.dumps({"data_resolved": True})
-                return response
+            else:
+                response = HttpResponse(status=200)
+                response['HX-Redirect'] = reverse('documents:temp_group', kwargs={'pk':group.pk})
+            return response
         else:
             return super().form_valid(form)
 
@@ -680,7 +662,7 @@ class TempUploadGroupUpdate(LoginRequiredMixin, PermissionRequiredMixin, UpdateV
         response = super().form_valid(form)
 
         group_id = str(self.object.pk)
-        task = quick_group_processor_task.enqueue(group_id=group_id)
+        task = quick_group_processor_task.enqueue(temp_group_id=group_id)
         self.object.task_result_id = str(task.id)
         self.object.save()
 
@@ -816,13 +798,17 @@ class QuickScanner(LoginRequiredMixin, FormView):
     def form_valid(self, form):
         file = self.request.FILES.get("files", None)
         scanned_code = self.request.POST.get("scanned_code", None)
-        if file is None and scanned_code is None:
+        search_text = self.request.POST.get('text_search')
+        if file is None and scanned_code is None and search_text is None:
             self.object = ""
             return HttpResponseRedirect(self.get_success_url())
 
         try:
-            self.object = save_temp_document(
-                user=self.request.user, file=file, scanned_code=scanned_code
+            self.object, self.group = save_temp_document(
+                user=self.request.user,
+                file=file,
+                scanned_code=scanned_code,
+                search_text=search_text,
             )
 
         except ValidationError as e:
@@ -833,8 +819,12 @@ class QuickScanner(LoginRequiredMixin, FormView):
         return HttpResponseRedirect(self.get_success_url())
 
     def get_success_url(self):
+        print('self boje', self.object, self.group)
         if isinstance(self.object, TemporaryUpload):
             return reverse("documents:temp_group", kwargs={"pk": self.object.group.pk})
+        elif self.group and self.request.user.is_staff:
+            url = reverse("documents:temp_group", kwargs={'pk':self.group.pk})
+            return url
         else:
             url = reverse("assets:assets_list")
             query_params = urlencode({"universal_search": self.object})

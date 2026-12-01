@@ -1,7 +1,6 @@
 from django.urls import reverse
 from urllib.parse import urlencode
 
-from parts.models import Tblpartslist
 from .context import BaseDocumentContextBuilder
 from .context_action import(
     Action,
@@ -11,8 +10,10 @@ from .context_action import(
 from assets.models import (
     Tblmodel,
     Tblassets,
+    AssetView,
 )
 
+from audits.models import AuditItem
 
 def temp_group_params(temp_group_id):
     return urlencode({'temp_group_id': temp_group_id})
@@ -52,6 +53,8 @@ def get_partially_matched_asset(data, temp_group_id=None):
     items = []
 
     asset_id = data.get("asset", {}).get("asset_id")
+    serial = data.get("asset", {}).get("serialnumber")
+    search_text = data.get("search_text")
     asset_ids = data.get("asset", {}).get("assets", [])
     # remove fully matched asset from partially matched list
     asset_ids = [x for x in asset_ids if x != asset_id]
@@ -61,14 +64,15 @@ def get_partially_matched_asset(data, temp_group_id=None):
         for asset in assets:
             audit_item = asset.audit_items.first()
             actions = []
-            actions.append(
-                Action(
-                    label='Review Item',
-                    enabled=True,
-                    url=f"{reverse("audits:audit_item_detail", kwargs={'pk':audit_item.pk})}?{query_params}",
-                    color='primary'
+            if audit_item:
+                actions.append(
+                    Action(
+                        label='Review Item',
+                        enabled=True,
+                        url=f"{reverse("audits:audit_item_detail", kwargs={'pk':audit_item.pk})}?{query_params}",
+                        color='primary'
+                    )
                 )
-            )
             items += [ MatchedItem(
                 item_type='Asset',
                 title=f"{asset}",
@@ -76,8 +80,106 @@ def get_partially_matched_asset(data, temp_group_id=None):
                 obj=asset,
                 actions=actions
             ) ]
+
+
+
+    searches = {}
+    if serial:
+        searches['serialnumber'] = {
+            'name':'Serial Number',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={serial or search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+    if search_text:
+        searches['search_asset_assetid'] = {
+            'name':'Assets - Asset No.',
+            'url':reverse('assets:assets_list')+f"?assetid__icontains={search_text}",
+            'count': AssetView.objects.filter(assetid__icontains=search_text).count()
+        }
+        searches['search_asset_serialnumber'] = {
+            'name':'Assets - SN',
+            'url':reverse('assets:assets_list')+f"?serialnumber__icontains={search_text}",
+            'count': AssetView.objects.filter(serialnumber__icontains=search_text).count()
+        }
+
+
+        actions = []
+        for item in searches.values():
+            color = 'primary'
+
+            if item['count'] == 0:
+                color = 'secondary'
+
+            actions.append(
+                Action(
+                    label=item['name'],
+                    enabled=True,
+                    url=item['url'],
+                    color=color,
+                    count=item['count']
+                )
+            )
+        items += [ MatchedItem(
+            item_type='Search',
+            title='Assets and Job Searches',
+            description='',
+            obj=None,
+            actions=actions
+        ) ]
+
     return items
 
+def get_audit_item(data, temp_group_id=None):
+    query_params = temp_group_params(temp_group_id)
+    items = []
+
+    asset_id = data.get("asset", {}).get("asset_id")
+    serial = data.get("asset", {}).get("serialnumber")
+    search_text = data.get("search_text")
+    asset_ids = data.get("asset", {}).get("assets", [])
+    # remove fully matched asset from partially matched list
+    asset_ids = [x for x in asset_ids if x != asset_id]
+
+    searches = {}
+    if serial or search_text:
+        searches['serial_serialnumber'] = {
+            'name':'Audit Item - Serial Number',
+            'url':reverse('audits:audit_item_list')+f"?original_serial_number__icontains={serial or search_text}",
+            'count': AuditItem.objects.filter(original_serial_number__icontains=search_text).count()
+        }
+    if search_text:
+        searches['search_text_assetid'] = {
+            'name':'Audit Item - Asset No.',
+            'url':reverse('audits:audit_item_list')+f"?original_asset_number__icontains={search_text}",
+            'count': AuditItem.objects.filter(original_asset_number__icontains=search_text).count()
+        }
+
+
+        actions = []
+        for item in searches.values():
+            color = 'primary'
+
+            if item['count'] == 0:
+                color = 'secondary'
+
+            actions.append(
+                Action(
+                    label=item['name'],
+                    enabled=True,
+                    url=item['url'],
+                    color=color,
+                    count=item['count']
+                )
+            )
+        items += [ MatchedItem(
+            item_type='Search',
+            title='Assets and Job Searches',
+            description='',
+            obj=None,
+            actions=actions
+        ) ]
+
+    return items
 
 def get_create_audit_item(data, audit_location_id, temp_group_id=None):
     query_params = temp_group_params(temp_group_id)
@@ -143,6 +245,9 @@ class AuditDataContext(
             color='secondary')
 
         partial_matches.items += get_partially_matched_asset(
+                self.resolved_data,  temp_group
+        )
+        partial_matches.items += get_audit_item(
                 self.resolved_data,  temp_group
         )
 

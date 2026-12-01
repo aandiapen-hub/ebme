@@ -4,7 +4,7 @@
 
     <h4>{{ group.title }}</h4>
 
-  <div class='card-group'>
+  <div class='d-flex flex-wrap'>
     {% for item in group.items %}
           {% include "documents/document_processor/item.html" %}
       {% endfor %}

@@ -115,6 +115,9 @@ class TempUploadGroup(models.Model):
         ).values_list('pk', flat=True)
         return self.document_type_id.pk in processable_document_ids
 
+    @property
+    def gs1_code_found(self):
+        return  self.extracted_json.get('merged_parsed_barcode', {}).get('gs1_code_found', False)
 
 class TemporaryUpload(models.Model):
     file = models.FileField(upload_to="", storage=temp_storage, null=True, blank=True)
